@@ -378,7 +378,7 @@ async function go(k){
   copyNow(g.copy); // önce kopyala: yeni sekme açılınca sayfa odağı kaybeder ve kopyalama çalışmaz
   window.open(g.url,'_blank','noopener');
   S.drafts[k]=d;doneDraft(k);
-  const n=d.kind==='ig'?nextFol():nextGo();toast((d.kind==='ig'?'Takip edildi sayıldı':'Mesaj kopyalandı: DM kutusunda yapıştır (Ctrl+V / Cmd+V) ve Enter')+(n?' · sıradaki hazır':''));
+  const n=d.kind==='ig'?nextFol():nextGo();toast((d.kind==='ig'?'Takip edildi sayıldı':'Mesaj kopyalandı. Bilgisayarda profil açılırsa "Mesaj gönder"e bas, Ctrl+V (Cmd+V) ve Enter')+(n?' · sıradaki hazır':''));
 }
 
 /* ---------- çalışanların iş kuyrukları ---------- */
