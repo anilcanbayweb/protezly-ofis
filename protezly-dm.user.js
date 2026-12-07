@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Protezly Ofis: DM kutusunu hazır mesajla aç
 // @namespace    protezly-ofis
-// @version      1.0
-// @description  Ofis panelinden "Sıradaki DM"e basınca açılan Instagram profilinde "Mesaj gönder"e basar ve mesajı kutuya yazar. Göndermez: Enter'a sen basarsın.
+// @version      1.1
+// @description  Ofis panelinden "Sıradaki DM"e basınca açılan Instagram profilinde "Mesaj gönder"e basar ve mesajı kutuya yazar. Panelde "otomatik gönder" açıksa 3 sn sonra kendisi gönderir (İptal edilebilir).
 // @match        https://www.instagram.com/*
 // @run-at       document-start
 // @grant        none
@@ -14,7 +14,7 @@
   var m = location.hash.match(/[#&]pzdm=([^&]*)/);
   if (m) {
     try {
-      sessionStorage.setItem(KEY, JSON.stringify({ t: decodeURIComponent(m[1]), u: location.pathname.split('/')[1] || '', at: Date.now() }));
+      sessionStorage.setItem(KEY, JSON.stringify({ t: decodeURIComponent(m[1]), go: /[#&]pzgo=1/.test(location.hash), u: location.pathname.split('/')[1] || '', at: Date.now() }));
     } catch (e) {}
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }
@@ -64,6 +64,37 @@
     (document.body || document.documentElement).appendChild(d);
     setTimeout(function () { d.remove(); }, 6000);
   }
+  // Otomatik gönderim koruması: 20 dakikada en fazla 10, iki mesaj arası en az 30 sn
+  var LOGK = 'protezly-dm-log';
+  function sentLog() { try { return JSON.parse(localStorage.getItem(LOGK) || '[]').filter(function (t) { return Date.now() - t < 1200000; }); } catch (e) { return []; } }
+  function canAuto() { var l = sentLog(); return l.length < 10 && (!l.length || Date.now() - l[l.length - 1] > 30000); }
+  function findSend() {
+    var els = document.querySelectorAll('div[role="button"], button');
+    for (var i = 0; i < els.length; i++) { if (els[i].offsetParent && /^(gönder|send)$/i.test(txt(els[i]))) return els[i]; }
+    return null;
+  }
+  function autoSend(box) {
+    var d = document.createElement('div'), left = 3, cancel = false;
+    d.style.cssText = 'position:fixed;z-index:2147483647;left:50%;bottom:24px;transform:translateX(-50%);background:#1c1e33;color:#f6f0e4;border:1px solid #b8935a;padding:10px 16px;border-radius:10px;font:14px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:12px;align-items:center';
+    var s = document.createElement('span'), b = document.createElement('button');
+    b.textContent = 'İptal'; b.style.cssText = 'background:#b8935a;color:#0f1020;border:0;border-radius:6px;padding:4px 10px;font-weight:600;cursor:pointer';
+    b.onclick = function () { cancel = true; d.remove(); note('Protezly: gönderim iptal. Mesaj kutuda duruyor.'); };
+    d.appendChild(s); d.appendChild(b); document.body.appendChild(d);
+    function tick() {
+      if (cancel) return;
+      if (left > 0) { s.textContent = 'Protezly: mesaj ' + left + ' sn içinde gönderilecek'; left--; setTimeout(tick, 1000); return; }
+      d.remove();
+      if (txt(box).length < 3) { note('Protezly: kutu boş, gönderilmedi.'); return; }
+      var btn = findSend();
+      if (btn) btn.click();
+      else { box.focus(); ['keydown', 'keypress', 'keyup'].forEach(function (t) { box.dispatchEvent(new KeyboardEvent(t, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); }); }
+      setTimeout(function () {
+        if (txt(box).length < 3) { var l = sentLog(); l.push(Date.now()); try { localStorage.setItem(LOGK, JSON.stringify(l)); } catch (e) {} note('Protezly: mesaj gönderildi.'); }
+        else note('Protezly: otomatik gönderilemedi, Enter’a sen bas.');
+      }, 1500);
+    }
+    tick();
+  }
   function finish(msg) {
     done = true;
     try { sessionStorage.removeItem(KEY); } catch (e) {}
@@ -76,7 +107,10 @@
     if (!document.body) return;
     var box = findBox();
     if (box && (clicked || /^\/direct\//.test(location.pathname))) {
-      if (fill(box)) finish('Protezly: mesaj hazır. Kontrol et ve Enter’a bas.');
+      if (fill(box)) {
+        if (job.go && canAuto()) { finish(''); autoSend(box); }
+        else finish(job.go ? 'Protezly: mesaj hazır. Hız sınırı: 20 dakikada 10 mesaj doldu ya da son mesajın üstünden 30 sn geçmedi; otomatik gönderilmedi, Enter’a sen bas.' : 'Protezly: mesaj hazır. Kontrol et ve Enter’a bas.');
+      }
       return;
     }
     if (!clicked) {
