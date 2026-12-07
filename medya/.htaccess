@@ -1,0 +1,10 @@
+# Sadece görsel ve video dosyaları sunulur; burada hiçbir kod çalışmaz
+Options -Indexes -ExecCGI
+<FilesMatch "\.(php|phtml|phar|pl|py|cgi|sh|html?|js|htaccess|part)$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>
+RemoveHandler .php .phtml .phar
+RemoveType .php .phtml .phar
