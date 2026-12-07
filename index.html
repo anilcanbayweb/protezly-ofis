@@ -364,18 +364,21 @@ function mkFol(l){
 function goInfo(d){if(d.kind==='destek'){if(d.wa)return{url:`https://wa.me/${d.wa}`,copy:'',lbl:'WhatsApp’tan dön'};if(d.igh)return{url:`https://ig.me/m/${d.igh}`,copy:'',lbl:'Instagram’dan dön'};return null}
   const l=d.lead?lead(d.lead):null,u=l&&igUser(l.ig);if(!u)return null;
   if(d.kind==='ig')return{url:`https://www.instagram.com/${u}/`,copy:d.cm||'',lbl:'Profili aç · takip ettim say'};
-  if(d.ch==='Instagram DM'&&['ilk','demo','fiyat','kurulum','teklif','takip1','takip2','son'].includes(d.kind))return{url:`https://ig.me/m/${u}`,copy:d.text,lbl:d.status==='onay'?'Onayla · kopyala · DM’i aç':'Kopyala · DM’i aç'};
+  if(d.ch!=='E-posta'&&['ilk','demo','fiyat','kurulum','teklif','takip1','takip2','son'].includes(d.kind))return{url:`https://ig.me/m/${u}`,copy:d.text,lbl:d.status==='onay'?'Onayla · kopyala · DM’i aç':'Kopyala · DM’i aç'};
   return null}
-// Önce DM'ler (onaylı, sonra onay bekleyen), en son Zeynep'in takip listesi
-function nextGo(){const all=[...drafts('hazir').filter(d=>d.kind!=='ig'),...drafts('onay').filter(d=>d.kind!=='ig'),...drafts('hazir').filter(d=>d.kind==='ig')];return all.find(d=>goInfo(d))}
+// Ana düğme sadece mesajlar (DM kutusu açılır, mesaj panoda); Zeynep'in takip listesi ayrı düğmede
+function nextGo(){return [...drafts('hazir'),...drafts('onay')].filter(d=>d.kind!=='ig').find(d=>goInfo(d))}
+function nextFol(){return drafts('hazir').filter(d=>d.kind==='ig').find(d=>goInfo(d))}
+function copyNow(t){if(!t)return;let ok=false;try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(e){}
+  if(!ok)try{navigator.clipboard.writeText(t)}catch(e){}}
 const goLbl=n=>(n.kind==='ig'?'Takip et':n.kind==='destek'?'Dön':'DM gönder')+' · '+short(lead(n.lead)?lead(n.lead).n:(n.title||''));
 async function go(k){
   const d0=S.drafts[k];if(!d0)return;const ta=document.querySelector(`textarea[data-edit="${CSS.escape(k)}"]`);
   const d=Object.assign({},d0,{text:ta?ta.value:d0.text});const g=goInfo(d);if(!g)return;
+  copyNow(g.copy); // önce kopyala: yeni sekme açılınca sayfa odağı kaybeder ve kopyalama çalışmaz
   window.open(g.url,'_blank','noopener');
-  try{await navigator.clipboard.writeText(g.copy)}catch(e){}
   S.drafts[k]=d;doneDraft(k);
-  const n=nextGo();toast((d.kind==='ig'?'Takip edildi sayıldı':'Mesaj kopyalandı, DM’e yapıştır')+(n?' · sıradaki hazır':''));
+  const n=d.kind==='ig'?nextFol():nextGo();toast((d.kind==='ig'?'Takip edildi sayıldı':'Mesaj kopyalandı: DM kutusunda yapıştır (Ctrl+V / Cmd+V) ve Enter')+(n?' · sıradaki hazır':''));
 }
 
 /* ---------- çalışanların iş kuyrukları ---------- */
@@ -699,7 +702,8 @@ function sideRender(w){feedInit();ordRender();
   $('#sgm').innerHTML=`<div class="gmh"><div class="gmav">A</div><div><small>Genel Müdür</small><b>Anıl</b></div>
     <button class="ico" id="sndt" title="${SND()?'Bildirim sesini kapat':'Bildirim sesini aç'}" aria-label="${SND()?'Bildirim sesini kapat':'Bildirim sesini aç'}">${SND()?'🔔':'🔕'}</button></div>
    <div class="gmn"><b>${h}</b><span>iş onayını bekliyor${a!==h?` · ${a} taslak, ${h-a} gönderime hazır`:''}</span></div>
-   ${n?`<button class="pri wide" id="gonext2">Sıradakini yap · ${esc(goLbl(n))}</button>`:''}
+   ${n?`<button class="pri wide" id="gonext2">Sıradaki DM · ${esc(goLbl(n).replace(/^DM gönder · /,''))}</button>`:`<p class="note" style="color:#cfe0ff;margin:4px 0">Gönderilecek DM kalmadı.</p>`}
+   ${(()=>{const f=nextFol(),c=drafts('hazir').filter(d=>d.kind==='ig').length;return f?`<button class="sm ghost wide" id="gofol" style="margin-top:6px">Takip listesi (${c}) · ${esc(short(lead(f.lead).n))}</button>`:''})()}
    <div class="row" style="margin-top:8px"><a class="lnk" href="#onay">Onay masasını aç →</a>${ns==='default'?'<button class="sm ghost" id="ntf">Masaüstü bildirimi aç</button>':ns==='granted'?'<span class="note" style="color:#cfe0ff">Masaüstü bildirimi açık</span>':''}</div>`;
   const e=EMP.find(x=>x.id===LIVE.emp);
   $('#slive').innerHTML=`<div class="sh"><h3>Canlı mesai</h3>${LIVE.on?'<button class="sm" id="lvstop">Durdur</button>':`<button class="sm pri" id="lvgo" ${sample?'':'disabled'}>Mesaiyi başlat</button>`}</div>
@@ -925,7 +929,7 @@ const drafts=st=>Object.entries(S.drafts).map(([k,d])=>Object.assign({key:k},d))
 function viewOnay(){
   const a=drafts('onay'),b=drafts('hazir').filter(d=>d.kind!=='ig'),g=drafts('hazir').filter(d=>d.kind==='ig'),fp=folPlan();
   return `<section class="band"><h2>Onay masası</h2><p class="note">Taslağı düzenle, onayla. Onaylanan taslak “gönderime hazır” olur: metni kopyala ya da kanalı aç, kendin gönder, sonra “Gönderdim”e bas. Firma kartı ve takip tarihleri kendiliğinden güncellenir.</p>
-  ${(()=>{const n=nextGo();if(!n)return '';const c=[...drafts('hazir'),...drafts('onay')].filter(d=>goInfo(d)).length;return `<div class="row" style="margin:10px 0 16px"><button class="pri" id="gonext" style="font-size:17px;padding:14px 20px">Sıradakini yap (${c} iş) · ${esc(goLbl(n))}</button><span class="note">Tek basış: önce DM’ler gelir (mesajı kopyalar, DM kutusunu açar), DM kalmayınca takip listesi (profili açar). İşi bitti sayar. Sen sadece Instagram’da yapıştırıp gönder ya da takip et.</span></div>`})()}
+  ${(()=>{const n=nextGo(),f=nextFol();if(!n&&!f)return '';const c=[...drafts('hazir'),...drafts('onay')].filter(d=>d.kind!=='ig'&&goInfo(d)).length,fc=drafts('hazir').filter(d=>d.kind==='ig').length;return `<div class="row" style="margin:10px 0 16px">${n?`<button class="pri" id="gonext" style="font-size:17px;padding:14px 20px">Sıradaki DM (${c}) · ${esc(goLbl(n).replace(/^DM gönder · /,''))}</button>`:''}${f?`<button class="ghost" id="gofol">Takip listesi (${fc})</button>`:''}<span class="note">Tek basış: mesajı panoya kopyalar ve kişinin DM kutusunu açar. Sen sadece yapıştır (Ctrl+V / Cmd+V) ve Enter. Takip listesi ayrı düğmede.</span></div>`})()}
   <h3>Onay bekleyen (${a.length}) ${a.length>1?'<button class="sm" id="okall">Hepsini onayla</button>':''}</h3>${a.map(draftCard).join('')||'<p class="note">Onay bekleyen taslak yok.</p>'}
   <h3>Bugünkü Instagram takip listesi (${g.length}) ${fp.room&&fp.list.length?`<button class="sm" id="mkFol">Zeynep listeyi şimdi hazırlasın (${fp.list.length})</button>`:''}</h3>
   <p class="note">Profili aç, takip et, 2-3 paylaşımı beğen, istersen önerilen yorumu bırak, sonra “Takip ettim”e bas. Instagram hesabın korunsun diye bu işler elle yapılır; günde en fazla ${set().limit} hesap. Takip edilen firmaya ilk DM birkaç gün sonra daha sıcak gider.</p>
@@ -1230,7 +1234,7 @@ function render(){
 }
 function openE(id){if(id==='anil'){openEmp=null;location.hash='#onay';return}openEmp=id;render();$('#dclose')?.focus()}
 document.addEventListener('click',async ev=>{
-  const t=ev.target.closest('#lvgo,#lvgo2,[data-faq],#lvstop,[data-emp],[data-open],[data-lead],[data-act],[data-mk],[data-post],[data-camp],[data-rmad],#mkIlk,#mkFu,#mkFol,#gonext,#gonext2,#sndt,#ntf,#okall,#dclose,#addLead');if(!t)return;
+  const t=ev.target.closest('#lvgo,#lvgo2,[data-faq],#lvstop,[data-emp],[data-open],[data-lead],[data-act],[data-mk],[data-post],[data-camp],[data-rmad],#mkIlk,#mkFu,#mkFol,#gonext,#gonext2,#gofol,#sndt,#ntf,#okall,#dclose,#addLead');if(!t)return;
   if(t.id==='lvgo')return shift();
   if(t.id==='lvgo2'){openEmp=null;location.hash='#ofis';return shift('zeynep')}
   if(t.id==='lvstop'){LIVE.stop=true;return render()}
@@ -1241,6 +1245,7 @@ document.addEventListener('click',async ev=>{
   const w=work();
   if(t.id==='mkIlk'){const L=w.fresh.slice(0,w.room);L.forEach(l=>mkDraft('selin','ilk',l));toast(L.length+' taslak onay masasında');return}
   if(t.id==='gonext2'){const n=nextGo();if(n)go(n.key);return}
+  if(t.id==='gofol'){const n=nextFol();if(n)go(n.key);return}
   if(t.id==='sndt'){try{localStorage.setItem('ofis-ses',SND()?'0':'1')}catch(e){}if(SND())beep();return render()}
   if(t.id==='ntf'){try{Notification.requestPermission().then(()=>render())}catch(e){}return}
   if(t.id==='gonext'){const n=nextGo();if(n)go(n.key);return}
