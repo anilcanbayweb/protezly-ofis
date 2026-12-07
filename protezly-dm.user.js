@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Protezly Ofis: DM kutusunu hazır mesajla aç
 // @namespace    protezly-ofis
-// @version      1.1
+// @version      1.2
 // @description  Ofis panelinden "Sıradaki DM"e basınca açılan Instagram profilinde "Mesaj gönder"e basar ve mesajı kutuya yazar. Panelde "otomatik gönder" açıksa 3 sn sonra kendisi gönderir (İptal edilebilir).
 // @match        https://www.instagram.com/*
 // @run-at       document-start
-// @grant        none
+// @grant        window.close
 // ==/UserScript==
 (function () {
   'use strict';
@@ -89,7 +89,7 @@
       if (btn) btn.click();
       else { box.focus(); ['keydown', 'keypress', 'keyup'].forEach(function (t) { box.dispatchEvent(new KeyboardEvent(t, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true })); }); }
       setTimeout(function () {
-        if (txt(box).length < 3) { var l = sentLog(); l.push(Date.now()); try { localStorage.setItem(LOGK, JSON.stringify(l)); } catch (e) {} note('Protezly: mesaj gönderildi.'); }
+        if (txt(box).length < 3) { var l = sentLog(); l.push(Date.now()); try { localStorage.setItem(LOGK, JSON.stringify(l)); } catch (e) {} note('Protezly: mesaj gönderildi, sekme kapanıyor.'); setTimeout(function () { try { window.close(); } catch (e) {} }, 1500); }
         else note('Protezly: otomatik gönderilemedi, Enter’a sen bas.');
       }, 1500);
     }
