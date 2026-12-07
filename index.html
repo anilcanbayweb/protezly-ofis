@@ -361,10 +361,11 @@ function mkFol(l){
 }
 
 /* Tek dokunuş: kopyala + Instagram'ı aç + işlendi say. Gönderme/takip etme işini Instagram'da Anıl yapar. */
+const MOB=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 function goInfo(d){if(d.kind==='destek'){if(d.wa)return{url:`https://wa.me/${d.wa}`,copy:'',lbl:'WhatsApp’tan dön'};if(d.igh)return{url:`https://ig.me/m/${d.igh}`,copy:'',lbl:'Instagram’dan dön'};return null}
   const l=d.lead?lead(d.lead):null,u=l&&igUser(l.ig);if(!u)return null;
   if(d.kind==='ig')return{url:`https://www.instagram.com/${u}/`,copy:d.cm||'',lbl:'Profili aç · takip ettim say'};
-  if(d.ch!=='E-posta'&&['ilk','demo','fiyat','kurulum','teklif','takip1','takip2','son'].includes(d.kind))return{url:`https://ig.me/m/${u}`,copy:d.text,lbl:d.status==='onay'?'Onayla · kopyala · DM’i aç':'Kopyala · DM’i aç'};
+  if(d.ch!=='E-posta'&&['ilk','demo','fiyat','kurulum','teklif','takip1','takip2','son'].includes(d.kind))return{url:MOB?`https://ig.me/m/${u}`:`https://www.instagram.com/${u}/#pzdm=${encodeURIComponent(d.text||'')}`,copy:d.text,lbl:d.status==='onay'?'Onayla · kopyala · DM’i aç':'Kopyala · DM’i aç'};
   return null}
 // Ana düğme sadece mesajlar (DM kutusu açılır, mesaj panoda); Zeynep'in takip listesi ayrı düğmede
 function nextGo(){return [...drafts('hazir'),...drafts('onay')].filter(d=>d.kind!=='ig').find(d=>goInfo(d))}
@@ -378,7 +379,7 @@ async function go(k){
   copyNow(g.copy); // önce kopyala: yeni sekme açılınca sayfa odağı kaybeder ve kopyalama çalışmaz
   window.open(g.url,'_blank','noopener');
   S.drafts[k]=d;doneDraft(k);
-  const n=d.kind==='ig'?nextFol():nextGo();toast((d.kind==='ig'?'Takip edildi sayıldı':'Mesaj kopyalandı. Bilgisayarda profil açılırsa "Mesaj gönder"e bas, Ctrl+V (Cmd+V) ve Enter')+(n?' · sıradaki hazır':''));
+  const n=d.kind==='ig'?nextFol():nextGo();toast((d.kind==='ig'?'Takip edildi sayıldı':'Mesaj kopyalandı. DM eklentisi kuruluysa kutuya kendisi yazar, sen Enter’a bas. Kurulu değilse "Mesaj gönder", Ctrl+V (Cmd+V), Enter')+(n?' · sıradaki hazır':''));
 }
 
 /* ---------- çalışanların iş kuyrukları ---------- */
@@ -979,6 +980,9 @@ function viewAyar(){
   <p class="note"><b>Yol A · Instagram girişi:</b> developers.facebook.com > uygulaman > Instagram > “Instagram girişiyle API kurulumu” > hesabını ekle > “Token oluştur” > IGAA… anahtarını yapıştır.</p>
   <p class="note"><b>Yol B · Facebook girişi</b> (Instagram hesabın bir Facebook sayfasına bağlıysa):</p>
   <ol class="note"><li>developers.facebook.com/tools/explorer (Graph API Explorer) aç, sağ üstten uygulamanı seç.</li><li>“User or Page” kısmında <b>User Token</b> seç; izinlere instagram_basic, instagram_content_publishing, pages_show_list, pages_read_engagement, business_management ekle.</li><li>“Generate Access Token”a bas, açılan pencerede Facebook sayfanı ve Instagram hesabını seçip onayla.</li><li>EAA… ile başlayan anahtarı kopyala, buraya yapıştır. Süresiz olsun istersen yukarıdaki App ID ve App Secret alanlarını da doldur, sonra “Bağla”.</li></ol>`})():''}
+  <h3>Bilgisayarda DM kutusu</h3>
+  <p class="note">Instagram, DM linklerini bilgisayar tarayıcısında artık açmıyor, profile götürüyor. Bu küçük eklenti, panelden açılan profilde <b>“Mesaj gönder”e kendisi basar ve mesajı kutuya yazar</b>. Göndermez: kontrol edip Enter’a sen basarsın. Bir kez kurulur.</p>
+  <ol class="note"><li>Tarayıcına <b>Tampermonkey</b> eklentisini kur: <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener">tampermonkey.net</a> (Chrome, Edge, Firefox, Safari). Chrome’da eklentinin “Ayrıntılar” sayfasında <b>“Kullanıcı komut dosyalarına izin ver”</b> açık olsun.</li><li>Sonra bu düğmeye bas, açılan sayfada <b>Yükle / Install</b> de: <a href="protezly-dm.user.js" style="display:inline-block;background:var(--gold,#b8935a);color:#0f1020;padding:6px 12px;border-radius:8px;font-weight:600;text-decoration:none" target="_blank" rel="noopener">DM eklentisini kur</a></li><li>Instagram sekmesini bir kez yenile. Artık “Sıradaki DM” mesaj yazılı halde DM kutusunu açar.</li></ol>
   ${SRV()?(()=>{const u=(S.settings||{}).guncelleme||{};return `<h3>Otomatik güncelleme</h3>
   <p class="note">${u.repo?`Açık. Ofis yeni sürümleri <b>${esc(u.repo)}</b> deposundan kendisi kurar. Kurulu sürüm: <b>${esc(u.surum||'-')}</b>${u.at?' ('+esc(u.at)+')':''}${u.not?' · '+esc(u.not):''}. config.php, data ve medya klasörlerine dokunulmaz.`:'Kapalı. Açınca yeni sürümler için zip yüklemene gerek kalmaz.'}</p>
   <div class="f2"><div><label for="updrepo">GitHub deposu</label><input id="updrepo" value="${esc(u.repo||'')}" placeholder="kullanici/protezly-ofis"></div>
